@@ -4,6 +4,8 @@
   </a>
 </p>
 
+> **Hosted Groundwork is paused as of August 14, 2026.** Hosted connector and trial endpoints are not currently accepting requests. This repository and its documentation remain available. Do not add `connector.rarefied.earth` expecting a live OAuth or MCP session.
+
 <p align="center">
   <strong>Your agents should know your company.</strong><br />
   Operating substrate for any MCP-compatible client (Cursor, Claude, Codex, Cowork, OpenClaw, and others).<br />
