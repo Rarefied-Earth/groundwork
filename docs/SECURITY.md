@@ -1,6 +1,9 @@
 # Security and data posture
 
-## What Rarefied Earth holds
+The local registry demo serves synthetic fixtures from this checkout. Hosted
+Groundwork is paused. The tables below describe the prior hosted design.
+
+## What Rarefied Earth held for hosted accounts
 
 | Item | Held by RE? |
 |---|---|
@@ -9,7 +12,7 @@
 | Tenant entitlement + catalog snapshot | Yes (required to serve the connector) |
 | Billing identity (Stripe) | Yes (payment processing) |
 
-## Connector guarantees (v1)
+## Hosted connector design (historical)
 
 - **Read-only.** The MCP feed does not write into your workspace.
 - **Tenant-scoped.** You cannot read another tenant's state.

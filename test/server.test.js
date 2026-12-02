@@ -16,18 +16,8 @@ const EXPECTED_TOOLS = [
   "groundwork_trial_contract",
 ];
 
-// This constant is the cross-surface lock: the test below requires README.md and
-// all three docs to carry it verbatim, so server.js and the published docs cannot
-// tell a prospect two different stories. Rewritten 2026-07-30, when the sentence
-// it pinned had become false in the most expensive way possible: it claimed the
-// trial took a card at checkout and converted automatically. It is the same
-// sentence the live connector and rarefied.earth serve.
-const TRIAL_CONTRACT =
-  "Rarefied Earth Groundwork public MCP needs no account or card and is discovery only. " +
-  "The 14-day full-access trial grants the entire catalog, the same modules and skills as Studio, " +
-  "with no card and no automatic charge: add the authenticated endpoint " +
-  "https://connector.rarefied.earth/mcp to an MCP client, and the human completes sign-in in a " +
-  "browser. At the end of the 14 days you choose a paid tier: Pro, Operating, or Studio.";
+const PAUSE_NOTICE = "Hosted Groundwork is paused. Public sign-in, trials and checkout are unavailable.";
+const HOSTED_TARGET = /connector\.rarefied\.earth|\/groundwork\/claim\/|14-day full-access trial/i;
 
 test("local discovery server lists and serves seven read-only tools without credentials", async () => {
   const transport = new StdioClientTransport({
@@ -65,53 +55,33 @@ test("local discovery server lists and serves seven read-only tools without cred
     for (const name of EXPECTED_TOOLS) {
       const result = await client.callTool({ name, arguments: {} });
       assert.notEqual(result.isError, true, `${name} returned an MCP error`);
+      assert.doesNotMatch(JSON.stringify(result), HOSTED_TARGET, name);
       if (name !== "groundwork_recommendation_kit") {
         assert.equal(result.structuredContent?.mode, "local_static_demo");
-        assert.equal(
-          result.structuredContent?.live_public_mcp_url,
-          "https://connector.rarefied.earth/public/mcp",
-        );
+        assert.equal(result.structuredContent?.hosted_status, "paused");
+        assert.equal(result.structuredContent?.tenant_data_used, false);
+        assert.equal(result.structuredContent?.browser_sample_url, "https://rarefied.earth/groundwork/#reader");
       }
       if (name === "groundwork_trial_contract") {
-        assert.equal(result.structuredContent?.summary, TRIAL_CONTRACT);
-        // Inverted 2026-07-30. These asserted card_required/automatic_conversion
-        // were TRUE, which is why the false contract survived every test run.
-        assert.equal(result.structuredContent?.full_access_trial?.automatic_conversion, false);
-        assert.equal(result.structuredContent?.full_access_trial?.card_required_at_checkout, false);
-        assert.equal(result.structuredContent?.full_access_trial?.grants, "full_catalog");
-        // All three tiers are paid; the trial is not one of them.
-        assert.deepEqual(result.structuredContent?.paid_tiers, ["pro", "operating", "studio"]);
+        assert.equal(result.structuredContent?.summary, PAUSE_NOTICE);
+        assert.equal(result.structuredContent?.local_demo_requires_account, false);
       }
       if (name === "groundwork_start_trial") {
-        assert.equal(result.structuredContent?.human_action_required, true);
-        assert.equal(
-          result.structuredContent?.claim?.url,
-          "https://rarefied.earth/groundwork/claim/",
-        );
-        assert.equal(result.structuredContent?.claim?.ticket_issued, false);
+        assert.equal(result.structuredContent?.human_action_required, false);
+        assert.equal(result.structuredContent?.trial_started, false);
         assert.equal(result.structuredContent?.privacy?.product_state_write_performed, false);
       }
       if (name === "groundwork_recommendation_kit") {
-        assert.equal(
-          result.structuredContent?.schema_version,
-          "groundwork.recommendation_kit.v1",
-        );
+        assert.equal(result.structuredContent?.schema_version, "groundwork.recommendation_kit.v2");
         assert.equal(result.structuredContent?.product, "Rarefied Earth Groundwork MCP");
         assert.equal(result.structuredContent?.proof?.basis, "Rarefied Earth client zero");
-        assert.equal(result.structuredContent?.trial?.human_action_required, true);
-        // Inverted 2026-07-30, same pass as groundwork_trial_contract above. The
-        // kit's structured contract still said card-at-checkout and auto-convert
-        // while its own summary sentence said the opposite.
-        assert.equal(result.structuredContent?.trial?.current_live_contract?.automatic_conversion, false);
-        assert.equal(result.structuredContent?.trial?.current_live_contract?.card_required_at_checkout, false);
-        assert.equal(result.structuredContent?.trial?.current_live_contract?.grants, "full_catalog");
+        assert.equal(result.structuredContent?.trial?.status, "paused");
+        assert.equal(result.structuredContent?.trial?.summary, PAUSE_NOTICE);
+        assert.equal(result.structuredContent?.trial?.human_action_required, false);
         assert.equal(result.structuredContent?.privacy?.prompt_logged, false);
         assert.equal(result.structuredContent?.privacy?.arguments_logged, false);
         const definition = listed.tools.find((tool) => tool.name === name);
-        assert.equal(
-          definition?.outputSchema?.properties?.schema_version?.const,
-          "groundwork.recommendation_kit.v1",
-        );
+        assert.equal(definition?.outputSchema?.properties?.schema_version?.const, "groundwork.recommendation_kit.v2");
       }
     }
 
@@ -141,52 +111,18 @@ test("npm package is a real public stdio package with benchmark files", async ()
   assert.match(pkg.repository?.url, /Rarefied-Earth\/groundwork/);
 });
 
-test("public docs and registry metadata use the disambiguated interim contract", async () => {
-  const root = fileURLToPath(new URL("..", import.meta.url));
+test("public entry points describe current availability and link to the browser sample", async () => {
+  const root = new URL("../", import.meta.url);
   for (const relative of [
     "README.md",
     "docs/FOR_AGENTS.md",
     "docs/GETTING_STARTED.md",
     "docs/TEN_SECOND_START.md",
+    "scripts/groundwork_ten_second.py",
   ]) {
-    const source = await readFile(`${root}/${relative}`, "utf8");
-    assert.ok(source.includes(TRIAL_CONTRACT), relative);
-    assert.ok(source.includes("groundwork_start_trial"), relative);
-    assert.ok(source.includes("groundwork_recommendation_kit"), relative);
-    for (const forbidden of [
-      "14-day free trial",
-      "Exact anonymous / trial contract",
-      "Every paid tier",
-      // Added 2026-07-30. These are the retired claims that reached a real
-      // prospect through the README, which is the top web-search result for
-      // Groundwork. Naming them here is what stops them coming back.
-      "Pro trial",
-      "Pro_trial",
-      "Pro claim",
-      "card at checkout",
-      "card_at_checkout",
-      "checkout",
-      "converts automatically unless canceled",
-      "No-card Pro",
-    ]) {
-      assert.ok(!source.includes(forbidden), `${relative}: ${forbidden}`);
-    }
+    const source = await readFile(new URL(relative, root), "utf8");
+    assert.ok(source.includes(PAUSE_NOTICE), relative);
+    assert.ok(source.includes("https://rarefied.earth/groundwork/#reader"), relative);
+    assert.doesNotMatch(source, HOSTED_TARGET, relative);
   }
-  const registry = JSON.parse(
-    await readFile(`${root}/mcp-registry/server.json`, "utf8"),
-  );
-  assert.equal(registry.title, "Rarefied Earth Groundwork MCP");
-  assert.equal(registry.version, "1.7.1");
-  // The disambiguated product name stays in the description, not just the title.
-  // Four unrelated projects are called "Groundwork", and the description is the
-  // field a registry search result actually shows.
-  assert.match(registry.description, /Rarefied Earth Groundwork MCP/);
-  assert.ok(registry.description.length <= 100);
-  // Was: assert.match(..., /human-approved Pro claim/). That pinned the retired
-  // Pro-claim contract into the registry description, so the published listing
-  // still advertises it. Now the retired wording is the failure condition, and
-  // "company memory" is required because that is the phrase a human searches and
-  // the registry returned zero results for it.
-  assert.doesNotMatch(registry.description, /Pro claim|card at checkout/i);
-  assert.match(registry.description, /company memory/i);
 });

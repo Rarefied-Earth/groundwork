@@ -1,5 +1,9 @@
 # MCP Registry pack
 
+Hosted Groundwork is paused. The manifest in this directory is the historical
+July publication record. Its remote entries are unavailable. For current
+availability and the local stdio demo, use the [repository overview](../README.md).
+
 Published to the official MCP Registry as **`io.github.Rarefied-Earth/groundwork`**
 v1.7.1 on 2026-07-30 (registry timestamp 2026-07-31T01:01:55Z).
 
@@ -15,16 +19,6 @@ curl -s "https://registry.modelcontextprotocol.io/v0/servers?search=groundwork&v
 |---|---|---|
 | `https://connector.rarefied.earth/public/mcp` | none | Anonymous discovery + 10s proof |
 | `https://connector.rarefied.earth/mcp` | Bearer via OAuth 2.1 PKCE account link | Tenant company-state feed |
-
-Republish after metadata changes:
-
-```bash
-mcp-publisher login github -token "$(gh auth token)"
-mcp-publisher publish
-```
-
-Run both from this directory. The gh CLI keyring token of a `Rarefied-Earth`
-org member is accepted; no separate PAT was needed for the v1.7.1 publish.
 
 ## v1.7.1 (published 2026-07-30)
 
